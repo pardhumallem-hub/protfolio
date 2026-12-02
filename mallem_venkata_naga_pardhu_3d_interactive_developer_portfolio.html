@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mallem Venkata Naga Pardhu — SDE-1 | Interactive 3D Portfolio</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter, JetBrains Mono & Caveat/Dancing Script Signature Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Dancing+Script:wght@600;700&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            script: ['Caveat', 'Dancing Script', 'cursive'],
+          },
+          colors: {
+            space: {
+              950: '#03050c',
+              900: '#070b19',
+              800: '#0d142b',
+            },
+            mac: {
+              chassis: '#1d1e22',
+              dark: '#121316',
+              border: '#34363d',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #03050c;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Custom Scrollbar inside macOS Windows */
+    .mac-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .mac-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .mac-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 9999px;
+    }
+    .mac-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    /* 3D Perspective Stage */
+    .stage-perspective {
+      perspective: 2200px;
+      perspective-origin: 50% 48%;
+    }
+
+    .laptop-rig {
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 2.2s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    /* Disable CSS transition while smooth-scrolling so 60fps JS interpolation is instantaneous & silky */
+    .laptop-rig.scroll-controlled,
+    .laptop-rig.scroll-controlled .mac-lid,
+    .laptop-rig.scroll-controlled .mac-base,
+    .laptop-rig.scroll-controlled .mac-front-lip,
+    .laptop-rig.scroll-controlled .keyboard-deck,
+    .laptop-rig.scroll-controlled .mac-trackpad {
+      transition: none !important;
+    }
+
+    /* State 0: Closed front-on flat view */
+    .laptop-rig.state-closed {
+      transform: translateY(80px) rotateX(68deg) rotateY(0deg) rotateZ(0deg) scale(0.9);
+    }
+
+    /* State 1: Opening & Rotating smoothly to 3/4 isometric perspective */
+    .laptop-rig.state-angle {
+      transform: translateY(24px) rotateX(18deg) rotateY(-24deg) rotateZ(3deg) scale(0.96);
+    }
+
+    /* State 2: Centered interactive workspace view */
+    .laptop-rig.state-center {
+      transform: translateY(6px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1);
+    }
+
+    /* State 3: Fullscreen Expanded Portfolio View */
+    .laptop-rig.state-expanded {
+      transform: translateY(0px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1);
+    }
+
+    /* Laptop Dimensions (Responsive via CSS variables) */
+    :root {
+      --mac-w: min(82vw, 940px);
+      --mac-h: min(53vw, 600px);
+      --base-d: min(37vw, 420px);
+    }
+
+    @media (max-width: 768px) {
+      :root {
+        --mac-w: 92vw;
+        --mac-h: 62vh;
+        --base-d: 44vw;
+      }
+    }
+
+    .mac-assembly {
+      position: relative;
+      width: var(--mac-w);
+      height: var(--mac-h);
+      transform-style: preserve-3d;
+    }
+
+    /* ================= SCREEN LID ASSEMBLY ================= */
+    .mac-lid {
+      position: absolute;
+      inset: 0;
+      transform-origin: bottom center;
+      transform-style: preserve-3d;
+      transition: transform 2.1s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    /* Closed lid lies flat down onto the keyboard deck with 6px clearance above base */
+    .state-closed .mac-lid {
+      transform: translateZ(6px) rotateX(-86deg);
+    }
+
+    /* Open lid tilted slightly back during 3/4 angle view */
+    .state-angle .mac-lid {
+      transform: rotateX(-12deg);
+    }
+
+    /* Upright screen once centered or expanded */
+    .state-center .mac-lid,
+    .state-expanded .mac-lid {
+      transform: rotateX(0deg);
+    }
+
+    /* Front Bezel & Glass Display */
+    .lid-front {
+      position: absolute;
+      inset: 0;
+      background: #07080a;
+      border-radius: 18px 18px 8px 8px;
+      border: 2px solid #2c2e35;
+      box-shadow:
+        inset 0 0 0 1.5px rgba(255, 255, 255, 0.08),
+        0 0 65px rgba(56, 189, 248, 0.14);
+      padding: 11px 11px 16px 11px;
+      backface-visibility: hidden;
+      transform: translateZ(2px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Back Aluminum Lid Cover (Visible when closed!) */
+    .lid-back {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #32353e 0%, #1e2026 48%, #14151a 100%);
+      border-radius: 18px 18px 8px 8px;
+      border: 1.5px solid #4b4f5c;
+      transform: rotateY(180deg) rotateZ(180deg) translateZ(2px);
+      backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.28),
+        0 18px 40px rgba(0, 0, 0, 0.75);
+    }
+
+    /* Subtle metallic specular sweep on lid */
+    .lid-back::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(115deg, transparent 25%, rgba(255,255,255,0.11) 48%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* Screen Inner Viewport */
+    .mac-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #06080f;
+      border-radius: 10px 10px 4px 4px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* MacBook Pro Camera Notch */
+    .mac-notch {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 118px;
+      height: 19px;
+      background: #07080a;
+      border-bottom-left-radius: 9px;
+      border-bottom-right-radius: 9px;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .mac-camera-lens {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #38bdf8, #0f172a 70%);
+      border: 1px solid #1e293b;
+    }
+
+    /* Abstract MacBook Pro Wave Wallpaper */
+    .mac-wave-wallpaper {
+      position: absolute;
+      inset: 0;
+      background: #050507;
+      z-index: 1;
+      transition: opacity 1.1s ease, transform 1.2s ease;
+    }
+
+    /* ================= KEYBOARD BASE CHASSIS ================= */
+    .mac-base {
+      position: absolute;
+      top: 100%;
+      left: -2.2%;
+      width: 104.4%;
+      height: var(--base-d);
+      transform-origin: top center;
+      transform: rotateX(90deg);
+      transform-style: preserve-3d;
+      background: linear-gradient(180deg, #32353f 0%, #22242c 65%, #16181e 100%);
+      border-radius: 10px 10px 18px 18px;
+      border: 2px solid #525766;
+      box-shadow:
+        inset 0 2px 5px rgba(255, 255, 255, 0.22),
+        0 32px 70px rgba(0, 0, 0, 0.92),
+        0 0 36px rgba(56, 189, 248, 0.14);
+      padding: 14px 26px 16px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: opacity 0.65s ease, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Bottom Aluminum Unibody Underbelly Plate (Visible beneath closed lid!) */
+    .mac-base::after {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      border-radius: inherit;
+      background: linear-gradient(180deg, #2d3039 0%, #1c1e24 100%);
+      border: 1.5px solid #4b505e;
+      transform: translateZ(-12px);
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.95);
+      pointer-events: none;
+    }
+
+    .state-center .mac-base,
+    .state-expanded .mac-base {
+      opacity: 0;
+      transform: rotateX(90deg) scaleY(0.2);
+      pointer-events: none;
+    }
+
+    /* Front Aluminum Lip & Thumb Notch (Thick machined metallic edge visible when closed!) */
+    .mac-front-lip {
+      position: absolute;
+      bottom: -14px;
+      left: -2.2%;
+      width: 104.4%;
+      height: 15px;
+      background: linear-gradient(180deg, #525766 0%, #2f323c 50%, #181a20 100%);
+      border-radius: 3px 3px 12px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-top: 1.5px solid rgba(255, 255, 255, 0.42);
+      display: flex;
+      justify-content: center;
+      box-shadow:
+        0 16px 34px rgba(0, 0, 0, 0.9),
+        0 0 22px rgba(56, 189, 248, 0.16);
+      transition: opacity 0.65s ease;
+      transform: translateZ(3px);
+    }
+
+    .state-expanded .mac-front-lip {
+      opacity: 0;
+    }
+
+    .mac-thumb-groove {
+      width: 118px;
+      height: 6px;
+      background: #101216;
+      border-bottom-left-radius: 7px;
+      border-bottom-right-radius: 7px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    /* Speaker Grilles & Keyboard Well */
+    .keyboard-deck {
+      display: grid;
+      grid-template-columns: 34px 1fr 34px;
+      gap: 12px;
+      height: 58%;
+      align-items: stretch;
+      transition: opacity 0.45s ease;
+    }
+
+    .speaker-grille {
+      background-image: radial-gradient(#090a0d 1px, transparent 1px);
+      background-size: 4px 4px;
+      border-radius: 6px;
+      opacity: 0.75;
+    }
+
+    .keyboard-well {
+      background: #0d0e11;
+      border-radius: 8px;
+      padding: 6px;
+      border: 1px solid #262830;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    .kb-row {
+      display: flex;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .kb-key {
+      flex: 1;
+      background: #16171c;
+      border-radius: 3px;
+      border: 1px solid #262830;
+      box-shadow: 0 0 5px rgba(56, 189, 248, 0.14);
+    }
+
+    .kb-key.space {
+      flex: 5;
+    }
+
+    .kb-key.wide {
+      flex: 1.6;
+    }
+
+    /* Force Touch Glass Trackpad */
+    .mac-trackpad {
+      width: 34%;
+      height: 35%;
+      margin: 0 auto;
+      background: linear-gradient(145deg, #1d1e24, #17181d);
+      border: 1px solid #2f323b;
+      border-radius: 8px;
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.06);
+      transition: opacity 0.45s ease;
+    }
+
+    .state-angle .keyboard-deck,
+    .state-angle .mac-trackpad {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    /* Ambient Screen Glow on Cosmic Sky */
+    .ambient-aura {
+      position: absolute;
+      width: 72vw;
+      height: 52vh;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.16) 0%, rgba(99, 102, 241, 0.09) 42%, transparent 72%);
+      filter: blur(45px);
+      pointer-events: none;
+      transition: opacity 1.5s ease, transform 1.5s ease;
+    }
+
+    /* Dock Icon Bounce */
+    .dock-item {
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease;
+    }
+    .dock-item:hover {
+      transform: translateY(-6px) scale(1.14);
+    }
+
+    /* Boot / Wallpaper Dissolve */
+    .os-desktop {
+      opacity: 0;
+      transform: scale(0.98);
+      transition: opacity 0.9s ease, transform 0.9s ease;
+    }
+    .os-desktop.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Pill Glow Animation */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 14px rgba(56, 189, 248, 0.22); }
+      50% { box-shadow: 0 0 24px rgba(129, 140, 248, 0.42); }
+    }
+    .glow-badge {
+      animation: pulseGlow 3.2s infinite ease-in-out;
+    }
+
+    /* ================= BOTTOM 30% WHITE SPLIT EDITORIAL PANEL ================= */
+    #bottomWhitePanel {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 30vh;
+      min-height: 225px;
+      max-height: 310px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      color: #0f172a;
+      z-index: 35;
+      transform: translateY(100%);
+      will-change: transform, opacity;
+      box-shadow: 0 -18px 50px rgba(2, 6, 23, 0.55);
+      border-top: 2px solid #38bdf8;
+      overflow: visible;
+    }
+
+    @media (max-width: 768px) {
+      #bottomWhitePanel {
+        height: 42vh;
+        min-height: 280px;
+        max-height: 380px;
+      }
+    }
+
+    /* ================= BOTTOM-RIGHT SKETCH PORTRAIT WITH INTERACTIVE HOVER ================= */
+    .portrait-hover-stage {
+      position: relative;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      cursor: pointer;
+      overflow: visible;
+    }
+
+    /* Soft ambient blue aura behind sketch portrait that expands on hover */
+    .portrait-hover-glow {
+      position: absolute;
+      right: 6%;
+      bottom: 4%;
+      width: 210px;
+      height: 210px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(37, 99, 235, 0.22) 0%, rgba(56, 189, 248, 0.12) 50%, transparent 75%);
+      filter: blur(18px);
+      opacity: 0.35;
+      transform: scale(0.9);
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .portrait-hover-stage:hover .portrait-hover-glow {
+      opacity: 1;
+      transform: scale(1.22);
+    }
+
+    .portrait-sketch-img {
+      position: relative;
+      z-index: 2;
+      height: 118%;
+      width: auto;
+      max-width: none;
+      object-fit: cover;
+      object-position: top center;
+      mix-blend-mode: multiply;
+      filter: contrast(1.08) brightness(1.03);
+      transform-origin: bottom center;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease;
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,0.88) 16%, #000 34%, #000 100%),
+                          linear-gradient(to bottom, transparent 0%, #000 10%, #000 100%);
+      -webkit-mask-composite: source-in;
+      mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,0.88) 16%, #000 34%, #000 100%),
+                  linear-gradient(to bottom, transparent 0%, #000 10%, #000 100%);
+      mask-composite: intersect;
+    }
+
+    .portrait-hover-stage:hover .portrait-sketch-img {
+      transform: translateY(-10px) scale(1.055);
+      filter: contrast(1.16) brightness(1.05) drop-shadow(0 12px 22px rgba(15, 23, 42, 0.18));
+    }
+
+    /* Floating Interactive Hover Pill on Sketch Portrait */
+    .portrait-hover-badge {
+      position: absolute;
+      bottom: 14px;
+      right: 12px;
+      z-index: 10;
+      opacity: 0;
+      transform: translateY(10px) scale(0.95);
+      transition: opacity 0.32s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .portrait-hover-stage:hover .portrait-hover-badge {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Blue Brush Underline SVG under "Pardhu" */
+    .script-underline {
+      filter: drop-shadow(0 2px 6px rgba(37, 99, 235, 0.25));
+    }
+
+    /* Smooth Tab Content Fade on White Panel */
+    .white-tab-content {
+      animation: fadeSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Scroll Cue Floating Pill */
+    @keyframes floatBounce {
+      0%, 100% { transform: translate(-50%, 0); }
+      50% { transform: translate(-50%, -5px); }
+    }
+    .scroll-cue-pill {
+      animation: floatBounce 2.4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-space-950 text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- STEP 1: PROCEDURAL DEEP NIGHT SKY & MILKY WAY CANVAS (70% Top Cosmic Backdrop when scrolled) -->
+  <canvas id="nightSkyCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+  <!-- Subtle Cosmic Vignette & Ambient Glow -->
+  <div class="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(2,4,10,0.78)_100%)]"></div>
+  <div id="ambientAura" class="ambient-aura top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 z-0"></div>
+
+  <!-- Top Floating Controls Bar -->
+  <header id="topHUD" class="fixed top-3 left-0 right-0 z-50 px-4 sm:px-8 flex items-center justify-between pointer-events-none">
+    <div class="pointer-events-auto flex items-center gap-2.5 bg-slate-900/70 backdrop-blur-xl border border-white/10 px-3.5 py-1.5 rounded-full shadow-lg">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+      <span class="text-xs font-mono tracking-wide text-slate-200">PARDHU.DEV <span class="text-slate-400 hidden sm:inline">// VIT BHOPAL • SDE-1</span></span>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2 bg-slate-900/70 backdrop-blur-xl border border-white/10 p-1 rounded-full shadow-lg">
+      <button onclick="replaySequence()" title="Replay Closed-to-Open Animation" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition">
+        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-sky-400"></i>
+        <span class="hidden sm:inline">Replay Intro</span>
+      </button>
+      <button id="btnAngle" onclick="setCameraMode('angle')" class="px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition">
+        3/4 View
+      </button>
+      <button id="btnCenter" onclick="setCameraMode('center')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-400/30 transition">
+        Open OS
+      </button>
+      <button id="btnClosedSplit" onclick="smoothScrollToProgress(1)" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition">
+        <i data-lucide="laptop" class="w-3.5 h-3.5 text-emerald-400"></i>
+        <span class="hidden md:inline">Close & Profile</span>
+      </button>
+      <button id="btnExpand" onclick="toggleExpandMode()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition">
+        <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-indigo-400"></i>
+        <span class="hidden lg:inline">Expand</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Scroll Cue Pill -->
+  <button id="scrollCuePill" onclick="toggleScrollState()" class="scroll-cue-pill fixed bottom-4 left-1/2 z-40 px-4 py-1.5 rounded-full bg-slate-900/80 hover:bg-slate-800 backdrop-blur-xl border border-sky-400/30 text-[11px] font-mono text-sky-200 shadow-2xl flex items-center gap-2 transition-all cursor-pointer">
+    <span id="scrollCueText">Scroll down to close laptop & view profile</span>
+    <i id="scrollCueIcon" data-lucide="chevrons-down" class="w-3.5 h-3.5 text-sky-400"></i>
+  </button>
+
+  <!-- Subtle Right-Edge Vertical Scroll Progress Indicator -->
+  <div class="fixed right-3 top-1/2 -translate-y-1/2 z-40 hidden sm:flex flex-col items-center gap-2 pointer-events-none">
+    <span class="text-[9px] font-mono text-slate-400 uppercase tracking-widest">OS</span>
+    <div class="w-1 h-24 rounded-full bg-white/15 overflow-hidden backdrop-blur-sm">
+      <div id="scrollProgressBar" class="w-full h-0 bg-gradient-to-b from-sky-400 to-indigo-500 rounded-full"></div>
+    </div>
+    <span class="text-[9px] font-mono text-slate-400 uppercase tracking-widest">BIO</span>
+  </div>
+
+  <!-- STEP 2: CENTERED 3D MACBOOK PRO STAGE -->
+  <main id="viewportStage" class="relative z-10 w-full h-full flex items-center justify-center p-4 sm:p-8 md:p-12 stage-perspective">
+
+    <!-- 3D Rig Container -->
+    <div id="laptopRig" class="laptop-rig state-closed">
+      <div class="mac-assembly">
+
+        <!-- ================= KEYBOARD BASE CHASSIS ================= -->
+        <div class="mac-base" id="macBase">
+          <div class="keyboard-deck" id="keyboardDeck">
+            <div class="speaker-grille"></div>
+            <div class="keyboard-well" id="keyboardWell">
+              <!-- Keys generated via JS for crisp detail -->
+            </div>
+            <div class="speaker-grille"></div>
+          </div>
+          <div class="mac-trackpad" id="macTrackpad"></div>
+        </div>
+
+        <!-- Front Aluminum Lip & Thumb Notch -->
+        <div class="mac-front-lip" id="macFrontLip">
+          <div class="mac-thumb-groove"></div>
+        </div>
+
+        <!-- ================= HINGED DISPLAY LID ================= -->
+        <div class="mac-lid" id="macLid">
+
+          <!-- Back Space-Black Aluminum Cover (Seen while closed & after scrolling down!) -->
+          <div class="lid-back">
+            <div class="flex flex-col items-center gap-2.5 opacity-95">
+              <svg class="w-12 h-12 text-slate-200 drop-shadow-[0_0_14px_rgba(56,189,248,0.35)]" viewBox="0 0 48 48" fill="none">
+                <path d="M24 6L39 14.5V33.5L24 42L9 33.5V14.5L24 6Z" stroke="currentColor" stroke-width="2.2" fill="rgba(255,255,255,0.05)"/>
+                <path d="M18 20L13 24L18 28M30 20L35 24L30 28M26 17L22 31" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="text-[10px] font-mono tracking-[0.28em] text-slate-300 uppercase">MacBook Pro • Pardhu</span>
+            </div>
+          </div>
+
+          <!-- Front Display Screen -->
+          <div class="lid-front">
+            <div class="mac-screen" id="macScreen">
+
+              <!-- MacBook Camera Notch -->
+              <div class="mac-notch">
+                <div class="mac-camera-lens"></div>
+              </div>
+
+              <!-- Abstract Space-Black Metallic Wave Wallpaper -->
+              <div id="waveWallpaper" class="mac-wave-wallpaper">
+                <svg class="w-full h-full object-cover" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice">
+                  <defs>
+                    <linearGradient id="ribbonGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#090a0d" />
+                      <stop offset="45%" stop-color="#2b2f3a" />
+                      <stop offset="52%" stop-color="#64748b" />
+                      <stop offset="60%" stop-color="#181a20" />
+                      <stop offset="100%" stop-color="#050608" />
+                    </linearGradient>
+                    <linearGradient id="ribbonGrad2" x1="100%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stop-color="#07080a" />
+                      <stop offset="48%" stop-color="#334155" />
+                      <stop offset="55%" stop-color="#94a3b8" />
+                      <stop offset="64%" stop-color="#111318" />
+                      <stop offset="100%" stop-color="#040507" />
+                    </linearGradient>
+                  </defs>
+                  <rect width="1200" height="760" fill="#050608"/>
+                  <path d="M-40,120 H560 C680,120 680,270 560,270 H260 C110,270 110,490 260,490 H940" fill="none" stroke="url(#ribbonGrad1)" stroke-width="115" stroke-linecap="round"/>
+                  <path d="M1240,180 H880 C760,180 760,390 880,390 H1240" fill="none" stroke="url(#ribbonGrad2)" stroke-width="105" stroke-linecap="round"/>
+                  <path d="M220,780 V580 C220,440 420,440 420,580 V780" fill="none" stroke="url(#ribbonGrad1)" stroke-width="95" stroke-linecap="round"/>
+                  <path d="M520,620 H980 C1100,620 1100,740 980,740 H460" fill="none" stroke="url(#ribbonGrad2)" stroke-width="85" stroke-linecap="round"/>
+                </svg>
+
+                <!-- Subtle Boot Status Overlay during lid opening -->
+                <div id="bootOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-black/35 backdrop-blur-[2px] transition-opacity duration-700">
+                  <div class="w-10 h-10 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mb-3 shadow-xl">
+                    <i data-lucide="terminal" class="w-5 h-5 text-sky-400"></i>
+                  </div>
+                  <div class="w-36 h-1 bg-white/15 rounded-full overflow-hidden">
+                    <div id="bootProgress" class="h-full bg-gradient-to-r from-sky-400 to-indigo-400 w-0 transition-all duration-1000 ease-out"></div>
+                  </div>
+                  <p class="text-[11px] font-mono text-slate-300 mt-2 tracking-wider">INITIALIZING PARDHU OS...</p>
+                </div>
+              </div>
+
+              <!-- ================= INTERACTIVE PORTFOLIO OS DESKTOP ================= -->
+              <div id="osDesktop" class="os-desktop relative z-20 w-full h-full flex flex-col justify-between bg-gradient-to-b from-slate-950/75 via-slate-900/70 to-slate-950/85 backdrop-blur-md">
+
+                <!-- macOS Top Menu Bar -->
+                <div class="h-7 px-3.5 bg-black/50 backdrop-blur-xl border-b border-white/10 flex items-center justify-between text-[11px] font-medium text-slate-300 shrink-0">
+                  <div class="flex items-center gap-3.5">
+                    <span class="font-bold text-white flex items-center gap-1">
+                      <i data-lucide="sparkles" class="w-3.5 h-3.5 text-sky-400"></i> PardhuOS
+                    </span>
+                    <button onclick="switchTab('home')" class="hover:text-white transition hidden sm:inline">Overview</button>
+                    <button onclick="switchTab('projects')" class="hover:text-white transition hidden sm:inline">Projects</button>
+                    <button onclick="switchTab('skills')" class="hover:text-white transition hidden sm:inline">Stack</button>
+                    <button onclick="openResumeModal()" class="hover:text-white transition text-sky-300">Resume.pdf</button>
+                  </div>
+                  <div class="flex items-center gap-3 font-mono text-[10px] text-slate-400">
+                    <span class="hidden md:inline text-emerald-400">● Open to SDE-1</span>
+                    <span id="macClock">05:02 AM</span>
+                  </div>
+                </div>
+
+                <!-- Main Portfolio Window Frame -->
+                <div class="flex-1 p-2.5 sm:p-4 overflow-hidden flex flex-col">
+                  <div class="w-full h-full rounded-xl bg-slate-900/75 border border-white/12 shadow-2xl flex flex-col overflow-hidden">
+
+                    <!-- Window Titlebar -->
+                    <div class="h-9 px-3.5 bg-white/[0.04] border-b border-white/10 flex items-center justify-between shrink-0">
+                      <div class="flex items-center gap-2">
+                        <button onclick="smoothScrollToProgress(1)" title="Close Laptop & View Profile" class="w-3 h-3 rounded-full bg-rose-500/90 hover:bg-rose-400 transition"></button>
+                        <button onclick="setCameraMode('angle')" title="3/4 Perspective" class="w-3 h-3 rounded-full bg-amber-400/90 hover:bg-amber-300 transition"></button>
+                        <button onclick="toggleExpandMode()" title="Expand Fullscreen" class="w-3 h-3 rounded-full bg-emerald-500/90 hover:bg-emerald-400 transition"></button>
+                        <span id="windowPath" class="ml-2 text-[11px] font-mono text-slate-400 truncate">~/pardhu/overview</span>
+                      </div>
+
+                      <!-- Tab Pills -->
+                      <div class="flex items-center gap-1 bg-black/30 p-0.5 rounded-lg border border-white/5">
+                        <button data-tab="home" onclick="switchTab('home')" class="tab-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-sky-500/20 text-sky-300 transition">Home</button>
+                        <button data-tab="projects" onclick="switchTab('projects')" class="tab-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition">Projects</button>
+                        <button data-tab="skills" onclick="switchTab('skills')" class="tab-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition">Skills</button>
+                        <button data-tab="contact" onclick="switchTab('contact')" class="tab-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition">Contact</button>
+                      </div>
+                    </div>
+
+                    <!-- Dynamic Scrollable Content Body -->
+                    <div id="windowContent" class="flex-1 overflow-y-auto mac-scroll p-4 sm:p-6">
+
+                      <!-- ==================== TAB 1: HOME / OVERVIEW ==================== -->
+                      <section id="tab-home" class="tab-panel space-y-5">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/10">
+                          <div class="space-y-2">
+                            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-medium glow-badge">
+                              <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                              VIT Bhopal University (SCAI) • B.Tech Integrated M.Tech (AI)
+                            </div>
+                            <h1 class="text-xl sm:text-3xl font-extrabold tracking-tight text-white">
+                              Hi, I'm <span class="bg-gradient-to-r from-sky-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">Mallem Venkata Naga Pardhu</span>
+                            </h1>
+                            <p class="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
+                              Software Development Engineer (SDE-1) aspirant specializing in Artificial Intelligence, cross-platform mobile applications, scalable Node.js & PostgreSQL backends, and computer-vision/NLP products.
+                            </p>
+                          </div>
+
+                          <div class="flex flex-wrap sm:flex-nowrap gap-2 shrink-0">
+                            <button onclick="switchTab('projects')" class="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-xs font-semibold shadow-lg shadow-sky-500/25 flex items-center gap-1.5 transition">
+                              <span>Explore Work</span>
+                              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="openResumeModal()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition">
+                              <i data-lucide="file-text" class="w-3.5 h-3.5 text-sky-400"></i>
+                              <span>Resume</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <!-- Quick Stats & Academic Highlights -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                          <div class="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                            <div class="text-[11px] font-mono text-slate-400">ACADEMICS</div>
+                            <div class="text-lg font-bold text-white mt-0.5">8.50 <span class="text-xs font-normal text-sky-400">CGPA</span></div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">VIT Bhopal (SCAI)</div>
+                          </div>
+                          <div class="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                            <div class="text-[11px] font-mono text-slate-400">DEGREE TRACK</div>
+                            <div class="text-lg font-bold text-white mt-0.5">Int. M.Tech</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">AI • Grad: March 2028</div>
+                          </div>
+                          <div class="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                            <div class="text-[11px] font-mono text-slate-400">SHIPPED APPS</div>
+                            <div class="text-lg font-bold text-white mt-0.5">3+ <span class="text-xs font-normal text-emerald-400">Flagships</span></div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">AI, CV & NLP Architectures</div>
+                          </div>
+                          <div class="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                            <div class="text-[11px] font-mono text-slate-400">CLOUD & DB</div>
+                            <div class="text-lg font-bold text-white mt-0.5">AWS + SQL</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">PostgreSQL & Supabase</div>
+                          </div>
+                        </div>
+
+                        <!-- About Bio Card + Terminal Preview -->
+                        <div class="grid grid-cols-1 md:grid-cols-5 gap-3.5">
+                          <div class="md:col-span-3 p-4 rounded-xl bg-white/[0.03] border border-white/10 space-y-2">
+                            <div class="flex items-center gap-2 text-xs font-semibold text-sky-300">
+                              <i data-lucide="user-check" class="w-4 h-4"></i>
+                              <span>About Pardhu</span>
+                            </div>
+                            <p class="text-xs text-slate-300 leading-relaxed">
+                              Pursuing <span class="text-white font-medium">B.Tech Integrated M.Tech in Artificial Intelligence</span> at <span class="text-white font-medium">VIT Bhopal University (SCAI)</span> (Graduating March 2028). From architecting real-time mobile companions with <span class="text-white font-medium">React Native & Expo</span> to deploying cloud-backed APIs on <span class="text-white font-medium">AWS Elastic Beanstalk</span>, I bridge intelligent AI research with production software engineering.
+                            </p>
+                          </div>
+
+                          <div class="md:col-span-2 p-3.5 rounded-xl bg-black/55 border border-white/10 font-mono text-[11px] space-y-1.5">
+                            <div class="flex items-center justify-between text-slate-500 border-b border-white/10 pb-1">
+                              <span>zsh — whoami</span>
+                              <span class="text-emerald-400">ready</span>
+                            </div>
+                            <div class="text-sky-400">$ cat profile.json</div>
+                            <div class="text-slate-300 leading-relaxed">
+                              {<br>
+                              &nbsp;&nbsp;"name": <span class="text-amber-300">"M. V. N. Pardhu"</span>,<br>
+                              &nbsp;&nbsp;"univ": <span class="text-amber-300">"VIT Bhopal"</span>,<br>
+                              &nbsp;&nbsp;"cgpa": <span class="text-emerald-400">8.50</span>,<br>
+                              &nbsp;&nbsp;"grad": <span class="text-amber-300">"March 2028"</span><br>
+                              }
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+
+                      <!-- ==================== TAB 2: FEATURED PROJECTS ==================== -->
+                      <section id="tab-projects" class="tab-panel hidden space-y-4">
+                        <div class="flex items-center justify-between">
+                          <div>
+                            <h2 class="text-lg font-bold text-white">Featured Engineering Projects</h2>
+                            <p class="text-xs text-slate-400">Click any project card to inspect architecture & live details</p>
+                          </div>
+                          <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-slate-300">3 Flagship Builds</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                          <!-- Project 1: Solace AI -->
+                          <div class="group p-4 rounded-xl bg-gradient-to-b from-white/[0.06] to-white/[0.02] border border-white/10 hover:border-sky-400/50 transition flex flex-col justify-between">
+                            <div class="space-y-2.5">
+                              <div class="flex items-center justify-between">
+                                <div class="w-9 h-9 rounded-lg bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400">
+                                  <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Flagship App</span>
+                              </div>
+                              <h3 class="text-sm font-bold text-white group-hover:text-sky-300 transition">Solace AI</h3>
+                              <p class="text-xs text-slate-300 leading-relaxed">
+                                AI-powered mobile wellness companion featuring conversational emotional support, mood analytics, and secure cloud sync.
+                              </p>
+                              <div class="flex flex-wrap gap-1 pt-1">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-sky-300 border border-white/10">React Native</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-sky-300 border border-white/10">Expo</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-indigo-300 border border-white/10">Node.js</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-emerald-300 border border-white/10">Supabase</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-slate-300 border border-white/10">PostgreSQL</span>
+                              </div>
+                            </div>
+                            <div class="pt-3 mt-3 border-t border-white/10 flex items-center gap-2">
+                              <button onclick="openProjectModal('solace')" class="flex-1 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-medium transition">Architecture</button>
+                              <button onclick="openProjectModal('solace')" class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 text-xs transition" title="Source Code">
+                                <i data-lucide="github" class="w-3.5 h-3.5"></i>
+                              </button>
+                            </div>
+                          </div>
+
+                          <!-- Project 2: GazeGuard -->
+                          <div class="group p-4 rounded-xl bg-gradient-to-b from-white/[0.06] to-white/[0.02] border border-white/10 hover:border-indigo-400/50 transition flex flex-col justify-between">
+                            <div class="space-y-2.5">
+                              <div class="flex items-center justify-between">
+                                <div class="w-9 h-9 rounded-lg bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-400">
+                                  <i data-lucide="eye" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">Computer Vision</span>
+                              </div>
+                              <h3 class="text-sm font-bold text-white group-hover:text-indigo-300 transition">GazeGuard</h3>
+                              <p class="text-xs text-slate-300 leading-relaxed">
+                                Real-time gaze estimation screen guard & shoulder-surfing privacy protection system using low-latency facial landmark tracking.
+                              </p>
+                              <div class="flex flex-wrap gap-1 pt-1">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-indigo-300 border border-white/10">Python</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-sky-300 border border-white/10">OpenCV</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-purple-300 border border-white/10">MediaPipe</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-slate-300 border border-white/10">Real-Time CV</span>
+                              </div>
+                            </div>
+                            <div class="pt-3 mt-3 border-t border-white/10 flex items-center gap-2">
+                              <button onclick="openProjectModal('gazeguard')" class="flex-1 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 text-xs font-medium transition">Architecture</button>
+                              <button onclick="openProjectModal('gazeguard')" class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 text-xs transition" title="Source Code">
+                                <i data-lucide="github" class="w-3.5 h-3.5"></i>
+                              </button>
+                            </div>
+                          </div>
+
+                          <!-- Project 3: PolicyLens NLP -->
+                          <div class="group p-4 rounded-xl bg-gradient-to-b from-white/[0.06] to-white/[0.02] border border-white/10 hover:border-purple-400/50 transition flex flex-col justify-between">
+                            <div class="space-y-2.5">
+                              <div class="flex items-center justify-between">
+                                <div class="w-9 h-9 rounded-lg bg-purple-500/20 border border-purple-400/30 flex items-center justify-center text-purple-400">
+                                  <i data-lucide="shield-check" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">NLP Engine</span>
+                              </div>
+                              <h3 class="text-sm font-bold text-white group-hover:text-purple-300 transition">PolicyLens NLP</h3>
+                              <p class="text-xs text-slate-300 leading-relaxed">
+                                Automated privacy policy parser that extracts data-sharing clauses, risk scores, and plain-English summaries in seconds.
+                              </p>
+                              <div class="flex flex-wrap gap-1 pt-1">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-purple-300 border border-white/10">Python</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-sky-300 border border-white/10">Transformers</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-emerald-300 border border-white/10">Node.js</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-slate-300 border border-white/10">AWS</span>
+                              </div>
+                            </div>
+                            <div class="pt-3 mt-3 border-t border-white/10 flex items-center gap-2">
+                              <button onclick="openProjectModal('policylens')" class="flex-1 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 text-xs font-medium transition">Architecture</button>
+                              <button onclick="openProjectModal('policylens')" class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 text-xs transition" title="Source Code">
+                                <i data-lucide="github" class="w-3.5 h-3.5"></i>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+
+                      <!-- ==================== TAB 3: TECH STACK & SKILLS ==================== -->
+                      <section id="tab-skills" class="tab-panel hidden space-y-4">
+                        <div>
+                          <h2 class="text-lg font-bold text-white">Technical Arsenal & Core Stack</h2>
+                          <p class="text-xs text-slate-400">Production technologies across mobile, backend, AI/ML, and cloud infrastructure</p>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10 space-y-2.5">
+                            <div class="flex items-center gap-2 text-xs font-semibold text-sky-300">
+                              <i data-lucide="smartphone" class="w-4 h-4"></i>
+                              <span>Mobile & Frontend Engineering</span>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                              <span class="px-3 py-1.5 rounded-xl bg-sky-500/10 border border-sky-400/25 text-xs font-medium text-sky-200 hover:scale-105 transition">React Native</span>
+                              <span class="px-3 py-1.5 rounded-xl bg-sky-500/10 border border-sky-400/25 text-xs font-medium text-sky-200 hover:scale-105 transition">Expo</span>
+                              <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-medium text-slate-200 hover:scale-105 transition">TypeScript</span>
+                              <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-medium text-slate-200 hover:scale-105 transition">JavaScript (ES6+)</span>
+                            </div>
+                          </div>
+
+                          <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10 space-y-2.5">
+                            <div class="flex items-center gap-2 text-xs font-semibold text-emerald-300">
+                              <i data-lucide="database" class="w-4 h-4"></i>
+                              <span>Backend & Data Systems</span>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                              <span class="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-xs font-medium text-emerald-200 hover:scale-105 transition">Node.js</span>
+                              <span class="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-xs font-medium text-emerald-200 hover:scale-105 transition">PostgreSQL</span>
+                              <span class="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-xs font-medium text-emerald-200 hover:scale-105 transition">Supabase</span>
+                              <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-medium text-slate-200 hover:scale-105 transition">REST APIs</span>
+                            </div>
+                          </div>
+
+                          <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10 space-y-2.5">
+                            <div class="flex items-center gap-2 text-xs font-semibold text-purple-300">
+                              <i data-lucide="cpu" class="w-4 h-4"></i>
+                              <span>Artificial Intelligence & Data Science</span>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                              <span class="px-3 py-1.5 rounded-xl bg-purple-500/10 border border-purple-400/25 text-xs font-medium text-purple-200 hover:scale-105 transition">Python</span>
+                              <span class="px-3 py-1.5 rounded-xl bg-purple-500/10 border border-purple-400/25 text-xs font-medium text-purple-200 hover:scale-105 transition">R</span>
+                              <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-medium text-slate-200 hover:scale-105 transition">Computer Vision</span>
+                              <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-medium text-slate-200 hover:scale-105 transition">NLP</span>
+                            </div>
+                          </div>
+
+                          <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10 space-y-2.5">
+                            <div class="flex items-center gap-2 text-xs font-semibold text-amber-300">
+                              <i data-lucide="cloud" class="w-4 h-4"></i>
+                              <span>Cloud & Developer Tooling</span>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                              <span class="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-400/25 text-xs font-medium text-amber-200 hover:scale-105 transition">AWS Elastic Beanstalk</span>
+                              <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-medium text-slate-200 hover:scale-105 transition">Git & GitHub</span>
+                              <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-medium text-slate-200 hover:scale-105 transition">LaTeX</span>
+                              <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-medium text-slate-200 hover:scale-105 transition">Linux / CI-CD</span>
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+
+                      <!-- ==================== TAB 4: CONTACT & TERMINAL ==================== -->
+                      <section id="tab-contact" class="tab-panel hidden space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div class="space-y-3">
+                            <h2 class="text-lg font-bold text-white">Let's Build Together</h2>
+                            <p class="text-xs text-slate-300 leading-relaxed">
+                              Currently seeking <span class="text-sky-300 font-semibold">SDE-1 / AI Software Engineer</span> roles & internships. Reach out directly via the message terminal or connect on GitHub & LinkedIn.
+                            </p>
+
+                            <div class="space-y-2 pt-1">
+                              <button onclick="copyEmail()" class="w-full p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 flex items-center justify-between transition">
+                                <div class="flex items-center gap-2.5">
+                                  <i data-lucide="mail" class="w-4 h-4 text-sky-400"></i>
+                                  <span class="text-xs font-mono text-slate-200">pardhu.mallem@vitbhopal.ac.in</span>
+                                </div>
+                                <span id="copyBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">Copy</span>
+                              </button>
+
+                              <div class="grid grid-cols-2 gap-2">
+                                <a href="#github" onclick="event.preventDefault(); showToast('Opening GitHub Profile (@pardhu-mallem)')" class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 flex items-center justify-center gap-2 text-xs font-medium text-slate-200 transition">
+                                  <i data-lucide="github" class="w-4 h-4 text-slate-300"></i>
+                                  <span>GitHub</span>
+                                </a>
+                                <a href="#linkedin" onclick="event.preventDefault(); showToast('Opening LinkedIn Profile (Mallem Venkata Naga Pardhu)')" class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 flex items-center justify-center gap-2 text-xs font-medium text-slate-200 transition">
+                                  <i data-lucide="linkedin" class="w-4 h-4 text-sky-400"></i>
+                                  <span>LinkedIn</span>
+                                </a>
+                              </div>
+                            </div>
+                          </div>
+
+                          <!-- Interactive Message Form -->
+                          <form onsubmit="handleContactSubmit(event)" class="p-3.5 rounded-xl bg-black/45 border border-white/10 space-y-2.5">
+                            <div class="text-[11px] font-mono text-sky-400 flex items-center gap-1.5">
+                              <i data-lucide="send" class="w-3 h-3"></i>
+                              <span>direct_message.sh</span>
+                            </div>
+                            <input type="text" required placeholder="Your Name / Recruiter" class="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+                            <input type="email" required placeholder="Work Email" class="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+                            <textarea rows="2" required placeholder="Opportunity details or hello..." class="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 resize-none"></textarea>
+                            <button type="submit" class="w-full py-2 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-xs font-semibold shadow-lg transition">
+                              Transmit Message
+                            </button>
+                          </form>
+                        </div>
+                      </section>
+
+                    </div>
+                  </div>
+                </div>
+
+                <!-- macOS Floating Glass Dock -->
+                <div class="pb-2.5 flex justify-center shrink-0">
+                  <div class="px-3 py-1.5 rounded-2xl bg-white/[0.08] backdrop-blur-2xl border border-white/15 shadow-2xl flex items-center gap-2.5">
+                    <button onclick="switchTab('home')" title="Overview" class="dock-item w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center text-white shadow-lg">
+                      <i data-lucide="home" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="switchTab('projects')" title="Projects" class="dock-item w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg">
+                      <i data-lucide="folder-git-2" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="switchTab('skills')" title="Tech Stack" class="dock-item w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white shadow-lg">
+                      <i data-lucide="layers" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="switchTab('contact')" title="Contact" class="dock-item w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-white shadow-lg">
+                      <i data-lucide="mail" class="w-4 h-4"></i>
+                    </button>
+                    <div class="w-px h-6 bg-white/15 mx-0.5"></div>
+                    <button onclick="openResumeModal()" title="Resume Preview" class="dock-item w-9 h-9 rounded-xl bg-slate-800 border border-white/15 flex items-center justify-center text-sky-300 shadow-lg">
+                      <i data-lucide="file-text" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ============================================================================
+       STEP 3: BOTTOM 30% WHITE SPLIT EDITORIAL PANEL (REVEALED ON SCROLL DOWN)
+       ============================================================================ -->
+  <section id="bottomWhitePanel" aria-label="Developer Profile & Credentials">
+    <!-- Glowing Sky-Blue Horizon Divider Line -->
+    <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-500 shadow-[0_0_16px_rgba(56,189,248,0.85)]"></div>
+
+    <div class="max-w-7xl mx-auto h-full px-4 sm:px-8 lg:px-10 grid grid-cols-1 md:grid-cols-12 items-center gap-3 md:gap-4 relative">
+
+      <!-- LEFT COLUMN (Cols 1-4): Script Signature Nameplate -->
+      <div class="md:col-span-4 flex flex-col justify-center items-start md:pr-4 md:border-r border-slate-200/90 py-2">
+        <span class="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-blue-600 font-semibold mb-0.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+          AI & Software Engineer
+        </span>
+        <h2 class="font-script text-3xl sm:text-4xl lg:text-[2.65rem] font-bold leading-[0.95] text-slate-900 tracking-tight">
+          Mallem Venkata Naga
+        </h2>
+        <div class="relative inline-block mt-0.5">
+          <span class="font-script text-4xl sm:text-5xl lg:text-[3.35rem] font-bold leading-[0.9] text-blue-600">
+            Pardhu
+          </span>
+          <svg class="script-underline w-full h-3 text-blue-500 -mt-1" viewBox="0 0 220 14" fill="none" preserveAspectRatio="none">
+            <path d="M3 10.5C65 4.5 148 3.5 217 8.5" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- CENTER COLUMN (Cols 5-9): Portfolio Credentials (Education, Experience, Achievements, Extra-Curricular) -->
+      <div class="md:col-span-5 flex flex-col justify-center h-full py-2.5 overflow-hidden">
+        <!-- Compact Pill Switcher -->
+        <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 mb-2.5" role="tablist">
+          <button onclick="switchWhiteTab('education')" data-wtab="education" class="wtab-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-600 text-white shadow-sm transition cursor-pointer">
+            Education
+          </button>
+          <button onclick="switchWhiteTab('experience')" data-wtab="experience" class="wtab-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition cursor-pointer">
+            Experience
+          </button>
+          <button onclick="switchWhiteTab('achievements')" data-wtab="achievements" class="wtab-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition cursor-pointer">
+            Achievements
+          </button>
+          <button onclick="switchWhiteTab('extracurricular')" data-wtab="extracurricular" class="wtab-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition cursor-pointer">
+            Extra-Curricular
+          </button>
+        </div>
+
+        <!-- Tab 1: EDUCATION -->
+        <div id="wtab-education" class="wtab-panel white-tab-content space-y-2.5">
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200/80 flex items-center justify-center text-blue-600 shrink-0 mt-0.5">
+              <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 class="font-display text-sm sm:text-base font-bold text-slate-900 leading-snug">
+                VIT Bhopal University
+              </h3>
+              <p class="text-xs text-slate-600 font-medium">
+                School of Computing Science and Artificial Intelligence (SCAI)
+              </p>
+            </div>
+          </div>
+
+          <div class="h-px bg-slate-200/80 w-full"></div>
+
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-700 shrink-0 mt-0.5">
+              <i data-lucide="calendar-check" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h4 class="font-display text-xs sm:text-sm font-bold text-slate-800">
+                B.Tech Integrated M.Tech (AI)
+              </h4>
+              <p class="text-xs text-slate-600">
+                Graduation: <span class="font-semibold text-slate-800">March 2028</span> &nbsp;•&nbsp; CGPA: <span class="font-semibold text-blue-600">8.50 / 10.0</span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: EXPERIENCE -->
+        <div id="wtab-experience" class="wtab-panel white-tab-content hidden space-y-2.5">
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200/80 flex items-center justify-center text-blue-600 shrink-0 mt-0.5">
+              <i data-lucide="briefcase" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 class="font-display text-sm font-bold text-slate-900">
+                Full-Stack & Mobile Systems Developer
+              </h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Architected <span class="font-semibold text-slate-800">Solace AI</span> (React Native, Expo, Node.js, Supabase, PostgreSQL) with end-to-end cloud sync & REST APIs.
+              </p>
+            </div>
+          </div>
+
+          <div class="h-px bg-slate-200/80 w-full"></div>
+
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-600 shrink-0 mt-0.5">
+              <i data-lucide="cpu" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h4 class="font-display text-xs sm:text-sm font-bold text-slate-800">
+                AI, Computer Vision & Cloud Engineering
+              </h4>
+              <p class="text-xs text-slate-600">
+                Engineered sub-30ms CV pipelines (<span class="font-semibold text-slate-800">GazeGuard</span>), legal NLP parsers (<span class="font-semibold text-slate-800">PolicyLens</span>), and AWS Elastic Beanstalk deployments.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: ACHIEVEMENTS -->
+        <div id="wtab-achievements" class="wtab-panel white-tab-content hidden space-y-2.5">
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center text-amber-600 shrink-0 mt-0.5">
+              <i data-lucide="award" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 class="font-display text-sm font-bold text-slate-900">
+                8.50 CGPA Academic Merit • VIT Bhopal (SCAI)
+              </h3>
+              <p class="text-xs text-slate-600">
+                Consistent top-tier performance in Data Structures, Algorithms, Machine Learning & Software Engineering.
+              </p>
+            </div>
+          </div>
+
+          <div class="h-px bg-slate-200/80 w-full"></div>
+
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shrink-0 mt-0.5">
+              <i data-lucide="trophy" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h4 class="font-display text-xs sm:text-sm font-bold text-slate-800">
+                3+ Production AI & Privacy Flagship Systems
+              </h4>
+              <p class="text-xs text-slate-600">
+                Built & demoed real-world AI wellness, real-time gaze security, and automated legal NLP tools.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: EXTRA-CURRICULAR ACTIVITIES -->
+        <div id="wtab-extracurricular" class="wtab-panel white-tab-content hidden space-y-2.5">
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-purple-50 border border-purple-200/80 flex items-center justify-center text-purple-600 shrink-0 mt-0.5">
+              <i data-lucide="mic" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 class="font-display text-sm font-bold text-slate-900">
+                Technical Speaker & Event Presenter at VIT
+              </h3>
+              <p class="text-xs text-slate-600">
+                Hosted technical sessions, live project demonstrations, and student developer forums on campus.
+              </p>
+            </div>
+          </div>
+
+          <div class="h-px bg-slate-200/80 w-full"></div>
+
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-sky-50 border border-sky-200/80 flex items-center justify-center text-sky-600 shrink-0 mt-0.5">
+              <i data-lucide="users" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h4 class="font-display text-xs sm:text-sm font-bold text-slate-800">
+                Hackathon Builder & Peer Mentor
+              </h4>
+              <p class="text-xs text-slate-600">
+                Active participant in national hackathons, open-source sprints, and AI/Mobile peer workshops.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN (Cols 10-12): Sketch Portrait Seamlessly Blended with Interactive Hover Lift & Floating Badge -->
+      <div class="hidden md:block md:col-span-3 h-full relative">
+        <div class="portrait-hover-stage group" onclick="openResumeModal()" title="Click to preview Pardhu's Resume">
+          <!-- Soft Ambient Glow Aura on Hover -->
+          <div class="portrait-hover-glow"></div>
+
+          <!-- Pencil Sketch Portrait (Blended seamlessly into White Background) -->
+          <img
+            src="image_25cd70.jpg"
+            alt="Mallem Venkata Naga Pardhu speaking at VIT podium"
+            class="portrait-sketch-img"
+            onerror="this.style.display='none'; document.getElementById('portraitFallback').classList.remove('hidden');"
+          />
+
+          <!-- Interactive Hover Floating Badge -->
+          <div class="portrait-hover-badge">
+            <div class="px-3 py-1.5 rounded-full bg-slate-900/95 text-white border border-sky-400/50 shadow-xl backdrop-blur-md flex items-center gap-2 text-[11px] font-mono">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span class="font-semibold tracking-tight">M. V. N. Pardhu</span>
+              <span class="text-sky-300">• AI & SDE-1</span>
+            </div>
+          </div>
+
+          <!-- Fallback Artistic Badge if image file is moved -->
+          <div id="portraitFallback" class="hidden w-36 h-36 mb-4 rounded-2xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-center p-3">
+            <i data-lucide="mic" class="w-8 h-8 text-blue-600 mb-1"></i>
+            <span class="text-xs font-bold text-slate-800">M. V. N. Pardhu</span>
+            <span class="text-[10px] text-slate-500">VIT Bhopal • SCAI</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ==================== PROJECT ARCHITECTURE MODAL ==================== -->
+  <div id="projectModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div class="w-full max-w-lg rounded-2xl bg-slate-900 border border-white/15 p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h3 id="modalTitle" class="text-lg font-bold text-white">Project Details</h3>
+        <button onclick="closeModal('projectModal')" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p id="modalDesc" class="text-xs sm:text-sm text-slate-300 leading-relaxed"></p>
+      <div class="p-3.5 rounded-xl bg-black/50 border border-white/10 space-y-2">
+        <div class="text-[11px] font-mono text-sky-400">KEY ENGINEERING HIGHLIGHTS</div>
+        <ul id="modalBullets" class="text-xs text-slate-300 space-y-1.5 list-disc list-inside"></ul>
+      </div>
+      <div id="modalTags" class="flex flex-wrap gap-1.5"></div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('projectModal')" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-white">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RESUME PREVIEW MODAL ==================== -->
+  <div id="resumeModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div class="w-full max-w-xl rounded-2xl bg-slate-900 border border-white/15 p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="file-check-2" class="w-5 h-5 text-sky-400"></i>
+          <h3 class="text-base font-bold text-white">Mallem_Venkata_Naga_Pardhu_Resume.pdf</h3>
+        </div>
+        <button onclick="closeModal('resumeModal')" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-4 rounded-xl bg-slate-950/90 border border-white/10 space-y-3 text-xs text-slate-300 max-h-[55vh] overflow-y-auto mac-scroll">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/10 pb-2.5">
+          <div>
+            <div class="text-base font-bold text-white">Mallem Venkata Naga Pardhu</div>
+            <div class="text-sky-400 font-medium">B.Tech Integrated M.Tech (AI) • VIT Bhopal University (SCAI)</div>
+          </div>
+          <div class="text-[11px] font-mono text-slate-400 mt-1 sm:mt-0 sm:text-right">
+            CGPA: 8.50 / 10.0<br>Graduation: March 2028
+          </div>
+        </div>
+
+        <div>
+          <div class="font-mono text-[11px] text-sky-300 uppercase mb-1">Technical Skills</div>
+          <p><strong class="text-white">Mobile & Web:</strong> React Native, Expo, TypeScript, JavaScript, Node.js</p>
+          <p><strong class="text-white">Databases & Cloud:</strong> PostgreSQL, Supabase, AWS Elastic Beanstalk, Git</p>
+          <p><strong class="text-white">AI & Scientific:</strong> Python, R, OpenCV, MediaPipe, NLP, LaTeX</p>
+        </div>
+
+        <div>
+          <div class="font-mono text-[11px] text-sky-300 uppercase mb-1">Key Projects</div>
+          <ul class="space-y-1.5 list-disc list-inside">
+            <li><strong class="text-white">Solace AI:</strong> Full-stack mobile wellness app built with React Native, Expo, Node.js, Supabase & PostgreSQL.</li>
+            <li><strong class="text-white">GazeGuard:</strong> Real-time gaze estimation & screen privacy guard built with Python & Computer Vision.</li>
+            <li><strong class="text-white">PolicyLens NLP:</strong> Automated legal & privacy policy clause analyzer powered by NLP pipelines.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button onclick="downloadResumeText()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Download Resume</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Non-Blocking Toast Notification -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="px-4 py-2.5 rounded-xl bg-slate-900/95 backdrop-blur-xl border border-sky-400/30 text-xs font-medium text-sky-200 shadow-2xl flex items-center gap-2">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toastText">Action completed</span>
+    </div>
+  </div>
+
+  <script>
+    // Initialize Lucide Icons
+    lucide.createIcons();
+
+    /* ============================================================================
+       STEP 1: PROCEDURAL DEEP NIGHT SKY & MILKY WAY NEBULA RENDERER
+       ============================================================================ */
+    const canvas = document.getElementById('nightSkyCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+    let mouseX = 0, mouseY = 0;
+    let targetMouseX = 0, targetMouseY = 0;
+
+    const nebulaCanvas = document.createElement('canvas');
+    const nCtx = nebulaCanvas.getContext('2d');
+
+    function generateNebulaBackdrop() {
+      nebulaCanvas.width = width;
+      nebulaCanvas.height = height;
+
+      const baseGrad = nCtx.createLinearGradient(0, 0, width, height);
+      baseGrad.addColorStop(0, '#02040a');
+      baseGrad.addColorStop(0.5, '#050a18');
+      baseGrad.addColorStop(1, '#03050c');
+      nCtx.fillStyle = baseGrad;
+      nCtx.fillRect(0, 0, width, height);
+
+      nCtx.save();
+      nCtx.translate(width * 0.5, height * 0.42);
+      nCtx.rotate(Math.atan2(height, width) * 0.85);
+
+      const bandLength = Math.hypot(width, height) * 1.3;
+      const bandWidth = Math.min(width, height) * 0.55;
+
+      const outerGlow = nCtx.createRadialGradient(0, 0, 10, 0, 0, bandLength * 0.55);
+      outerGlow.addColorStop(0, 'rgba(37, 99, 235, 0.28)');
+      outerGlow.addColorStop(0.45, 'rgba(29, 78, 216, 0.16)');
+      outerGlow.addColorStop(0.75, 'rgba(67, 56, 202, 0.08)');
+      outerGlow.addColorStop(1, 'rgba(2, 4, 10, 0)');
+      nCtx.fillStyle = outerGlow;
+      nCtx.scale(1, 0.48);
+      nCtx.beginPath();
+      nCtx.arc(0, 0, bandLength * 0.55, 0, Math.PI * 2);
+      nCtx.fill();
+
+      const cloudClusters = [
+        { x: -bandLength * 0.22, y: -20, r: bandWidth * 0.55, color: 'rgba(56, 189, 248, 0.16)' },
+        { x: -bandLength * 0.05, y: 15,  r: bandWidth * 0.65, color: 'rgba(129, 140, 248, 0.20)' },
+        { x: bandLength * 0.12,  y: -10, r: bandWidth * 0.58, color: 'rgba(96, 165, 250, 0.18)' },
+        { x: bandLength * 0.28,  y: 25,  r: bandWidth * 0.50, color: 'rgba(167, 139, 250, 0.14)' },
+        { x: bandLength * 0.38,  y: 45,  r: bandWidth * 0.42, color: 'rgba(251, 191, 36, 0.07)' }
+      ];
+
+      cloudClusters.forEach(c => {
+        const g = nCtx.createRadialGradient(c.x, c.y, 5, c.x, c.y, c.r);
+        g.addColorStop(0, c.color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        nCtx.fillStyle = g;
+        nCtx.beginPath();
+        nCtx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+        nCtx.fill();
+      });
+
+      for (let i = 0; i < 1600; i++) {
+        const rx = (Math.random() - 0.5) * bandLength * 0.95;
+        const spread = (Math.random() - 0.5) * (Math.random() - 0.5) * bandWidth * 1.6;
+        const size = Math.random() * 1.15;
+        const alpha = Math.random() * 0.55 + 0.12;
+        nCtx.fillStyle = Math.random() > 0.3
+          ? `rgba(219, 234, 254, ${alpha})`
+          : `rgba(165, 180, 252, ${alpha})`;
+        nCtx.fillRect(rx, spread, size, size);
+      }
+
+      nCtx.restore();
+    }
+
+    let stars = [];
+    function initStars() {
+      stars = [];
+      const count = Math.min(480, Math.floor((width * height) / 3200));
+      for (let i = 0; i < count; i++) {
+        const isBright = Math.random() > 0.92;
+        stars.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: isBright ? Math.random() * 1.8 + 1.1 : Math.random() * 1.1 + 0.3,
+          baseAlpha: isBright ? 0.9 : Math.random() * 0.65 + 0.2,
+          twinkleSpeed: Math.random() * 0.025 + 0.008,
+          phase: Math.random() * Math.PI * 2,
+          depth: Math.random() * 18 + 4,
+          tint: Math.random() > 0.75 ? '#bae6fd' : (Math.random() > 0.5 ? '#e0e7ff' : '#ffffff'),
+          hasFlare: isBright && Math.random() > 0.55
+        });
+      }
+    }
+
+    generateNebulaBackdrop();
+    initStars();
+
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      generateNebulaBackdrop();
+      initStars();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      targetMouseX = (e.clientX / width - 0.5) * 2;
+      targetMouseY = (e.clientY / height - 0.5) * 2;
+    });
+
+    function renderSky(time) {
+      mouseX += (targetMouseX - mouseX) * 0.04;
+      mouseY += (targetMouseY - mouseY) * 0.04;
+
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.save();
+      ctx.translate(-mouseX * 10, -mouseY * 10);
+      ctx.drawImage(nebulaCanvas, -15, -15, width + 30, height + 30);
+      ctx.restore();
+
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        const alpha = s.baseAlpha * (0.65 + 0.35 * Math.sin(time * 0.002 * (s.twinkleSpeed * 60) + s.phase));
+        const px = s.x - mouseX * s.depth;
+        const py = s.y - mouseY * s.depth;
+
+        ctx.globalAlpha = Math.max(0.08, Math.min(1, alpha));
+        ctx.fillStyle = s.tint;
+        ctx.beginPath();
+        ctx.arc(px, py, s.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (s.hasFlare) {
+          ctx.strokeStyle = s.tint;
+          ctx.lineWidth = 0.6;
+          ctx.beginPath();
+          ctx.moveTo(px - s.r * 3.5, py);
+          ctx.lineTo(px + s.r * 3.5, py);
+          ctx.moveTo(px, py - s.r * 3.5);
+          ctx.lineTo(px, py + s.r * 3.5);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      requestAnimationFrame(renderSky);
+    }
+    requestAnimationFrame(renderSky);
+
+
+    /* ============================================================================
+       STEP 2: KEYBOARD DETAIL GENERATION & OPENING SEQUENCE
+       ============================================================================ */
+    function buildKeyboard() {
+      const well = document.getElementById('keyboardWell');
+      const rows = [14, 14, 13, 12, 8];
+      well.innerHTML = '';
+      rows.forEach((keyCount, rIdx) => {
+        const row = document.createElement('div');
+        row.className = 'kb-row';
+        for (let k = 0; k < keyCount; k++) {
+          const key = document.createElement('div');
+          key.className = 'kb-key';
+          if (rIdx === 4 && k === 3) key.classList.add('space');
+          else if ((rIdx === 2 || rIdx === 3) && (k === 0 || k === keyCount - 1)) key.classList.add('wide');
+          row.appendChild(key);
+        }
+        well.appendChild(row);
+      });
+    }
+    buildKeyboard();
+
+    const laptopRig = document.getElementById('laptopRig');
+    const macLid = document.getElementById('macLid');
+    const macBase = document.getElementById('macBase');
+    const macFrontLip = document.getElementById('macFrontLip');
+    const keyboardDeck = document.getElementById('keyboardDeck');
+    const macTrackpad = document.getElementById('macTrackpad');
+    const waveWallpaper = document.getElementById('waveWallpaper');
+    const bootOverlay = document.getElementById('bootOverlay');
+    const bootProgress = document.getElementById('bootProgress');
+    const osDesktop = document.getElementById('osDesktop');
+    const ambientAura = document.getElementById('ambientAura');
+    const bottomWhitePanel = document.getElementById('bottomWhitePanel');
+    const scrollCuePill = document.getElementById('scrollCuePill');
+    const scrollCueText = document.getElementById('scrollCueText');
+    const scrollCueIcon = document.getElementById('scrollCueIcon');
+    const scrollProgressBar = document.getElementById('scrollProgressBar');
+
+    let sequenceTimers = [];
+    let isExpanded = false;
+    let introComplete = false;
+
+    function clearSequenceTimers() {
+      sequenceTimers.forEach(t => clearTimeout(t));
+      sequenceTimers = [];
+    }
+
+    function clearInlineScrollTransforms() {
+      laptopRig.classList.remove('scroll-controlled');
+      laptopRig.style.transform = '';
+      macLid.style.transform = '';
+      macBase.style.opacity = '';
+      macBase.style.transform = '';
+      macFrontLip.style.opacity = '';
+      keyboardDeck.style.opacity = '';
+      keyboardDeck.style.visibility = '';
+      macTrackpad.style.opacity = '';
+      macTrackpad.style.visibility = '';
+      osDesktop.style.opacity = '';
+      bottomWhitePanel.style.transform = 'translateY(100%)';
+    }
+
+    function runOpeningSequence() {
+      clearSequenceTimers();
+      clearInlineScrollTransforms();
+      targetScroll = 0;
+      currentScroll = 0;
+      isExpanded = false;
+      introComplete = false;
+      updateCameraButtons('center');
+
+      laptopRig.className = 'laptop-rig state-closed';
+      waveWallpaper.style.opacity = '1';
+      bootOverlay.style.opacity = '1';
+      bootProgress.style.width = '0%';
+      osDesktop.classList.remove('active');
+      ambientAura.style.opacity = '0';
+
+      // Phase 1: Open lid & rotate into 3/4 isometric angle
+      sequenceTimers.push(setTimeout(() => {
+        laptopRig.className = 'laptop-rig state-angle';
+        ambientAura.style.opacity = '1';
+        bootProgress.style.width = '65%';
+      }, 450));
+
+      // Phase 2: Rotate into centered front presentation
+      sequenceTimers.push(setTimeout(() => {
+        bootProgress.style.width = '100%';
+        laptopRig.className = 'laptop-rig state-center';
+      }, 2150));
+
+      // Phase 3: Reveal interactive Portfolio OS Desktop inside screen
+      sequenceTimers.push(setTimeout(() => {
+        bootOverlay.style.opacity = '0';
+        osDesktop.classList.add('active');
+        introComplete = true;
+      }, 2900));
+    }
+
+    function replaySequence() {
+      runOpeningSequence();
+    }
+
+    function setCameraMode(mode) {
+      clearSequenceTimers();
+      clearInlineScrollTransforms();
+      targetScroll = 0;
+      currentScroll = 0;
+      isExpanded = false;
+      introComplete = true;
+      bootOverlay.style.opacity = '0';
+      osDesktop.classList.add('active');
+      ambientAura.style.opacity = '1';
+
+      if (mode === 'angle') {
+        laptopRig.className = 'laptop-rig state-angle';
+      } else {
+        laptopRig.className = 'laptop-rig state-center';
+      }
+      updateCameraButtons(mode);
+      updateScrollUI(0);
+    }
+
+    function toggleExpandMode() {
+      clearSequenceTimers();
+      clearInlineScrollTransforms();
+      targetScroll = 0;
+      currentScroll = 0;
+      isExpanded = !isExpanded;
+      introComplete = true;
+      bootOverlay.style.opacity = '0';
+      osDesktop.classList.add('active');
+
+      if (isExpanded) {
+        laptopRig.className = 'laptop-rig state-expanded';
+        updateCameraButtons('expand');
+      } else {
+        laptopRig.className = 'laptop-rig state-center';
+        updateCameraButtons('center');
+      }
+      updateScrollUI(0);
+    }
+
+    function updateCameraButtons(active) {
+      const btnAngle = document.getElementById('btnAngle');
+      const btnCenter = document.getElementById('btnCenter');
+      const btnExpand = document.getElementById('btnExpand');
+      const btnClosedSplit = document.getElementById('btnClosedSplit');
+
+      const baseClass = 'px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition';
+      const activeClass = 'px-3 py-1.5 rounded-full text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-400/30 transition';
+
+      btnAngle.className = active === 'angle' ? activeClass : baseClass;
+      btnCenter.className = active === 'center' ? activeClass : baseClass;
+      btnClosedSplit.className = (active === 'closedSplit' ? activeClass : baseClass) + ' flex items-center gap-1.5';
+      btnExpand.className = (active === 'expand' ? activeClass : baseClass) + ' flex items-center gap-1.5';
+    }
+
+
+    /* ============================================================================
+       STEP 3: SILKY 60FPS SCROLL-DRIVEN LAPTOP CLOSING & 30% WHITE SPLIT TRANSITION
+       Ensures the aluminum laptop base, front lip & thumb notch are 100% visible!
+       ============================================================================ */
+    let targetScroll = 0;   // 0 = Open centered MacBook, 1 = Closed MacBook in 70% sky + 30% white bottom panel
+    let currentScroll = 0;
+    let isAnimatingScroll = false;
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function smoothScrollToProgress(target) {
+      clearSequenceTimers();
+      introComplete = true;
+      isExpanded = false;
+      targetScroll = Math.max(0, Math.min(1, target));
+      startScrollAnimationLoop();
+    }
+
+    function toggleScrollState() {
+      smoothScrollToProgress(targetScroll > 0.5 ? 0 : 1);
+    }
+
+    function startScrollAnimationLoop() {
+      if (!isAnimatingScroll) {
+        isAnimatingScroll = true;
+        requestAnimationFrame(stepScrollTransition);
+      }
+    }
+
+    function stepScrollTransition() {
+      const diff = targetScroll - currentScroll;
+      if (Math.abs(diff) > 0.0008) {
+        currentScroll += diff * 0.11;
+        applyScrollFrame(currentScroll);
+        requestAnimationFrame(stepScrollTransition);
+      } else {
+        currentScroll = targetScroll;
+        applyScrollFrame(currentScroll);
+        isAnimatingScroll = false;
+
+        if (currentScroll === 0) {
+          clearInlineScrollTransforms();
+          laptopRig.className = 'laptop-rig state-center';
+          osDesktop.classList.add('active');
+          updateCameraButtons('center');
+        } else if (currentScroll === 1) {
+          updateCameraButtons('closedSplit');
+        }
+      }
+    }
+
+    function applyScrollFrame(p) {
+      const e = easeInOutCubic(p);
+
+      if (p > 0.001) {
+        laptopRig.classList.add('scroll-controlled');
+      }
+
+      // 1. Fade out inner OS screen smoothly as lid begins closing
+      const osOpacity = Math.max(0, 1 - p * 2.2);
+      osDesktop.style.opacity = osOpacity.toFixed(3);
+      bootOverlay.style.opacity = '0';
+
+      // 2. Immediately bring the full aluminum base chassis + keyboard + trackpad to 100% visibility
+      //    so the user clearly sees the lid folding onto the solid metallic base!
+      const baseOpacity = Math.min(1, p * 4.5);
+      const baseScaleY = 0.4 + 0.6 * Math.min(1, p * 3.5);
+      macBase.style.opacity = baseOpacity.toFixed(3);
+      macBase.style.transform = `rotateX(90deg) scaleY(${baseScaleY.toFixed(3)})`;
+      macFrontLip.style.opacity = '1';
+
+      keyboardDeck.style.opacity = baseOpacity.toFixed(3);
+      keyboardDeck.style.visibility = 'visible';
+      macTrackpad.style.opacity = baseOpacity.toFixed(3);
+      macTrackpad.style.visibility = 'visible';
+
+      // 3. Fold the hinged lid shut smoothly onto the base with a 6px Z-offset so the
+      //    aluminum base deck, side rim, and front thumb-groove lip remain distinctly visible beneath the lid!
+      const lidAngle = -86 * e;
+      const lidLiftZ = 6 * e;
+      macLid.style.transform = `translateZ(${lidLiftZ.toFixed(2)}px) rotateX(${lidAngle.toFixed(2)}deg)`;
+
+      // 4. Glide & angle the closed MacBook into the upper 70% Milky Way sky region
+      //    At p = 1: rotateX(62deg) rotateY(-12deg) rotateZ(2deg) gives a crisp 3D angle
+      //    showing BOTH the top metallic cover AND the thick aluminum base + front lip underneath!
+      const isMobile = window.innerWidth < 768;
+      const shiftY = (isMobile ? -20 : -15) * e;
+      const rotX = (isMobile ? 58 : 62) * e;
+      const rotY = -12 * e;
+      const rotZ = 2 * e;
+      const scaleVal = 1 - (isMobile ? 0.34 : 0.28) * e;
+
+      laptopRig.style.transform = `translateY(${shiftY.toFixed(2)}vh) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) scale(${scaleVal.toFixed(3)})`;
+
+      // 5. Rise the bottom 30% white editorial panel smoothly from bottom (100% -> 0%)
+      const panelTranslateY = (1 - e) * 100;
+      bottomWhitePanel.style.transform = `translateY(${panelTranslateY.toFixed(2)}%)`;
+
+      updateScrollUI(p);
+    }
+
+    function updateScrollUI(p) {
+      if (scrollProgressBar) {
+        scrollProgressBar.style.height = `${Math.round(p * 100)}%`;
+      }
+
+      if (p > 0.55) {
+        scrollCueText.textContent = 'Scroll up to reopen MacBook OS';
+        scrollCueIcon.setAttribute('data-lucide', 'chevrons-up');
+        scrollCuePill.style.bottom = window.innerWidth < 768 ? 'calc(42vh + 12px)' : 'calc(30vh + 12px)';
+      } else {
+        scrollCueText.textContent = 'Scroll down to close laptop & view profile';
+        scrollCueIcon.setAttribute('data-lucide', 'chevrons-down');
+        scrollCuePill.style.bottom = '16px';
+      }
+      lucide.createIcons();
+    }
+
+    // Helper: Check if user is scrolling inside the inner DevOS window content
+    function canInnerWindowScroll(deltaY) {
+      if (targetScroll > 0.05 || currentScroll > 0.05) return false;
+      const win = document.getElementById('windowContent');
+      if (!win) return false;
+      const isScrollable = win.scrollHeight > win.clientHeight + 2;
+      if (!isScrollable) return false;
+
+      if (deltaY > 0) {
+        return win.scrollTop + win.clientHeight < win.scrollHeight - 2;
+      } else {
+        return win.scrollTop > 2;
+      }
+    }
+
+    // Mouse Wheel Handler
+    window.addEventListener('wheel', (e) => {
+      if (!document.getElementById('projectModal').classList.contains('hidden') ||
+          !document.getElementById('resumeModal').classList.contains('hidden')) {
+        return;
+      }
+
+      if (canInnerWindowScroll(e.deltaY)) {
+        return;
+      }
+
+      clearSequenceTimers();
+      introComplete = true;
+      isExpanded = false;
+
+      const sensitivity = 0.00115;
+      targetScroll = Math.max(0, Math.min(1, targetScroll + e.deltaY * sensitivity));
+      startScrollAnimationLoop();
+    }, { passive: true });
+
+    // Touch Swipe Support for Mobile & Trackpads
+    let touchStartY = 0;
+    window.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        touchStartY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1) return;
+      if (!document.getElementById('projectModal').classList.contains('hidden') ||
+          !document.getElementById('resumeModal').classList.contains('hidden')) {
+        return;
+      }
+
+      const touchY = e.touches[0].clientY;
+      const deltaY = touchStartY - touchY;
+      touchStartY = touchY;
+
+      if (canInnerWindowScroll(deltaY)) {
+        return;
+      }
+
+      clearSequenceTimers();
+      introComplete = true;
+      isExpanded = false;
+
+      targetScroll = Math.max(0, Math.min(1, targetScroll + deltaY * 0.0024));
+      startScrollAnimationLoop();
+    }, { passive: true });
+
+    // Keyboard ArrowDown / ArrowUp Support
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+        smoothScrollToProgress(1);
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+        smoothScrollToProgress(0);
+      }
+    });
+
+    // Start Animation Sequence smoothly on window load
+    window.addEventListener('load', () => {
+      runOpeningSequence();
+    });
+
+
+    /* ============================================================================
+       STEP 4: BOTTOM 30% WHITE PANEL TABS & DEVOS PORTFOLIO INTERACTIONS
+       ============================================================================ */
+    function switchWhiteTab(tabName) {
+      document.querySelectorAll('.wtab-panel').forEach(panel => {
+        panel.classList.add('hidden');
+      });
+      const target = document.getElementById(`wtab-${tabName}`);
+      if (target) {
+        target.classList.remove('hidden');
+      }
+
+      document.querySelectorAll('.wtab-btn').forEach(btn => {
+        if (btn.dataset.wtab === tabName) {
+          btn.className = 'wtab-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-600 text-white shadow-sm transition cursor-pointer';
+        } else {
+          btn.className = 'wtab-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition cursor-pointer';
+        }
+      });
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.add('hidden');
+      });
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'tab-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-sky-500/20 text-sky-300 transition';
+        } else {
+          btn.className = 'tab-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition';
+        }
+      });
+
+      const paths = {
+        home: '~/pardhu/overview',
+        projects: '~/pardhu/featured-projects',
+        skills: '~/pardhu/tech-stack',
+        contact: '~/pardhu/contact-terminal'
+      };
+      document.getElementById('windowPath').textContent = paths[tabName] || '~/pardhu';
+    }
+
+    function updateMacClock() {
+      const now = new Date();
+      const str = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const el = document.getElementById('macClock');
+      if (el) el.textContent = str;
+    }
+    updateMacClock();
+    setInterval(updateMacClock, 15000);
+
+    const projectData = {
+      solace: {
+        title: 'Solace AI — Mobile Wellness Companion',
+        desc: 'A cross-platform mental wellness mobile application engineered to provide empathetic AI conversations, daily mood tracking, and personalized mindfulness insights with end-to-end cloud synchronization.',
+        bullets: [
+          'Built responsive iOS/Android UI using React Native & Expo with smooth gesture transitions.',
+          'Engineered RESTful Node.js backend services with JWT auth and real-time session persistence.',
+          'Modeled relational user journals & analytics in PostgreSQL via Supabase.'
+        ],
+        tags: ['React Native', 'Expo', 'Node.js', 'Supabase', 'PostgreSQL']
+      },
+      gazeguard: {
+        title: 'GazeGuard — Real-Time Gaze Estimation Screen Guard',
+        desc: 'An intelligent privacy protection utility that monitors user eye-gaze vectors and detects unauthorized onlookers, automatically blurring sensitive screen regions in real time.',
+        bullets: [
+          'Implemented sub-30ms iris & head-pose estimation pipeline using Python, OpenCV & MediaPipe.',
+          'Multi-face detection alerts user and triggers adaptive screen privacy shield.',
+          'Optimized CPU inference loop for minimal battery overhead on laptops.'
+        ],
+        tags: ['Python', 'OpenCV', 'MediaPipe', 'Computer Vision']
+      },
+      policylens: {
+        title: 'PolicyLens NLP — Automated Privacy Policy Parser',
+        desc: 'An NLP-driven legal document analyzer that ingests dense terms-of-service and privacy policies to highlight data collection risks, third-party sharing, and user rights.',
+        bullets: [
+          'Trained clause classification & extractive summarization pipeline over legal corpora.',
+          'Generated structured risk scores and human-readable bullet digests in under 3 seconds.',
+          'Deployed scalable inference API with clean web & browser-extension integration.'
+        ],
+        tags: ['Python', 'NLP', 'Transformers', 'Node.js', 'AWS']
+      }
+    };
+
+    function openProjectModal(key) {
+      const data = projectData[key];
+      if (!data) return;
+      document.getElementById('modalTitle').textContent = data.title;
+      document.getElementById('modalDesc').textContent = data.desc;
+
+      const ul = document.getElementById('modalBullets');
+      ul.innerHTML = data.bullets.map(b => `<li>${b}</li>`).join('');
+
+      const tagsDiv = document.getElementById('modalTags');
+      tagsDiv.innerHTML = data.tags.map(t => `<span class="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/25 text-xs font-mono text-sky-300">${t}</span>`).join('');
+
+      const modal = document.getElementById('projectModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openResumeModal() {
+      const modal = document.getElementById('resumeModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copyEmail() {
+      const temp = document.createElement('textarea');
+      temp.value = 'pardhu.mallem@vitbhopal.ac.in';
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+
+      document.getElementById('copyBadge').textContent = 'Copied!';
+      showToast('Email copied to clipboard');
+      setTimeout(() => {
+        document.getElementById('copyBadge').textContent = 'Copy';
+      }, 2000);
+    }
+
+    function handleContactSubmit(e) {
+      e.preventDefault();
+      e.target.reset();
+      showToast('Message transmitted to Pardhu! Thank you for reaching out.');
+    }
+
+    function downloadResumeText() {
+      const content = `MALLEM VENKATA NAGA PARDHU — SOFTWARE DEVELOPMENT ENGINEER (SDE-1)
+VIT Bhopal University — School of Computing Science and Artificial Intelligence (SCAI)
+Degree: B.Tech Integrated M.Tech (AI) | Graduation: March 2028 | CGPA: 8.50 / 10.0
+Email: pardhu.mallem@vitbhopal.ac.in
+
+TECHNICAL SKILLS
+- Mobile & Web: React Native, Expo, TypeScript, JavaScript, Node.js
+- Databases & Cloud: PostgreSQL, Supabase, AWS Elastic Beanstalk, Git
+- AI & Analytics: Python, R, OpenCV, MediaPipe, NLP, LaTeX
+
+FEATURED PROJECTS
+1. Solace AI: Mobile wellness companion built with React Native, Expo, Node.js, Supabase & PostgreSQL.
+2. GazeGuard: Real-time gaze estimation screen guard & shoulder-surfing privacy system.
+3. PolicyLens NLP: Automated privacy policy parser & risk scoring engine.
+`;
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Mallem_Venkata_Naga_Pardhu_Resume.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Resume downloaded!');
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastText').textContent = msg;
+      box.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('translate-y-20', 'opacity-0');
+      }, 2800);
+    }
+  </script>
+</body>
+</html>
